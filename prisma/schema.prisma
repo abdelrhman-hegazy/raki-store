@@ -1,23 +1,59 @@
-generator client { provider = "prisma-client-js" }
-datasource db { provider = "postgresql"; url = env("DATABASE_URL") }
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+
+
+model User {
+  id           String     @id @default(cuid())
+  name         String
+  email        String     @unique
+  passwordHash String
+  role         String     @default("CLIENT") // CLIENT | ADMIN
+  createdAt    DateTime   @default(now())
+  favorites    Favorite[]
+  orders       Order[]
+}
+
+model Favorite {
+  id        String   @id @default(cuid())
+  userId    String
+  productId String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  @@unique([userId, productId])
+}
 
 model Product {
-  id        String    @id @default(cuid())
-  slug      String    @unique
-  nameAr    String
-  nameEn    String
-  descAr    String
-  descEn    String
-  gender    String    // men | women | unisex
-  family    String    // oud | floral | woody | fresh | amber
-  longevity Int       @default(3) // 1-5
-  sillage   Int       @default(3) // 1-5
-  image     String?
-  profile   Json?     // taste axes 0-5
-  active    Boolean   @default(true)
-  variants  Variant[]
-  notes     Note[]
-  createdAt DateTime  @default(now())
+  id         String     @id @default(cuid())
+  slug       String     @unique
+  nameAr     String
+  nameEn     String
+  descAr     String
+  descEn     String
+  category   String     @default("niche") // niche | men | women
+  gender     String     // men | women | unisex
+  family     String     // oud | floral | woody | fresh | amber
+  rating     Float      @default(0)       // 0-5, set by admin
+  longevity  Int        @default(3)
+  sillage    Int        @default(3)
+  images     String[]
+  deliveryAr String?
+  deliveryEn String?
+  returnsAr  String?
+  returnsEn  String?
+  profile    Json?      // taste axes 0-5 for the quiz
+  active     Boolean    @default(true)
+  variants   Variant[]
+  notes      Note[]
+  favorites  Favorite[]
+  createdAt  DateTime   @default(now())
 }
 
 model Variant {
@@ -25,8 +61,9 @@ model Variant {
   productId     String
   product       Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
   sizeMl        Int
-  concentration String      // EDT | EDP | Parfum
-  price         Int         // minor units (piasters/cents)
+  concentration String      // EDT | EDP | Parfum | Oil
+  price         Int         // minor units (piasters)
+  oldPrice      Int?        // set to show an offer
   stock         Int         @default(0)
   items         OrderItem[]
 }
@@ -43,6 +80,8 @@ model Note {
 model Order {
   id        String      @id @default(cuid())
   number    Int         @unique @default(autoincrement())
+  userId    String?
+  user      User?       @relation(fields: [userId], references: [id])
   name      String
   phone     String
   city      String
@@ -70,7 +109,7 @@ model ReferencePerfume {
   brand   String
   notesEn String
   notesAr String
-  profile Json   // estimated by us, not an official rating
+  profile Json
 }
 
 model QuizResult {

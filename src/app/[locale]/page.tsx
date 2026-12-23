@@ -1,14 +1,20 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
-import Bottle from "@/components/Bottle";
-import { Locale, money, pick, t } from "@/lib/i18n";
+import { getSession } from "@/lib/auth";
+import { getFavIds } from "@/lib/favorites";
+import ProductCard from "@/components/ProductCard";
+import { Locale, t } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
 export default async function Home({ params }: { params: Promise<{ locale: Locale }> }) {
   const { locale } = await params;
   const tr = t(locale);
-  const products = await db.product.findMany({ where: { active: true }, include: { variants: true }, orderBy: { createdAt: "desc" } });
+  const session = await getSession();
+  const [products, favs] = await Promise.all([
+    db.product.findMany({ where: { active: true }, include: { variants: true }, orderBy: { createdAt: "desc" }, take: 12 }),
+    getFavIds(session?.id),
+  ]);
 
   return (
     <main>
@@ -17,13 +23,13 @@ export default async function Home({ params }: { params: Promise<{ locale: Local
           <div>
             <p className="eyebrow">Raki Perfume · راقي للعطور</p>
             <h1 className="display">{locale === "ar" ? "راقي" : "Raki"}</h1>
-            <p className="lead">{tr.tagline}</p>
+            <p className="lead slogan">{tr.slogan}</p>
             <div className="actions">
               <Link href={`/${locale}/quiz`} className="btn">{tr.findScent}</Link>
-              <a href="#shop" className="btn ghost">{tr.shop}</a>
+              <Link href={`/${locale}/products`} className="btn ghost">{tr.shop}</Link>
             </div>
           </div>
-          <div className="hero-art"><Bottle /></div>
+          <div className="hero-art"><img src="/logo.png" alt="Raki Perfume" /></div>
         </div>
       </section>
 
@@ -36,18 +42,7 @@ export default async function Home({ params }: { params: Promise<{ locale: Local
       <section className="section wrap" id="shop">
         <h2 className="display">{tr.bestsellers}</h2>
         <div className="grid">
-          {products.map((p) => {
-            const from = Math.min(...p.variants.map((v) => v.price));
-            return (
-              <Link key={p.id} href={`/${locale}/products/${p.slug}`} className="card">
-                <div className="img"><Bottle /></div>
-                <div className="body">
-                  <h3 className="display">{pick(locale, p.nameAr, p.nameEn)}</h3>
-                  <p className="muted">{money(from, locale)}</p>
-                </div>
-              </Link>
-            );
-          })}
+          {products.map((p) => <ProductCard key={p.id} p={p} locale={locale} fav={favs.has(p.id)} loggedIn={!!session} />)}
         </div>
       </section>
 

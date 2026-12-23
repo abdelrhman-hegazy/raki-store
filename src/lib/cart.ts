@@ -4,7 +4,7 @@ export function readCart(): CartLine[] {
   try { return JSON.parse(localStorage.getItem(KEY) ?? "[]"); } catch { return []; }
 }
 export function writeCart(lines: CartLine[]) {
-  try { localStorage.setItem(KEY, JSON.stringify(lines)); } catch {}
+  try { localStorage.setItem(KEY, JSON.stringify(lines)); window.dispatchEvent(new Event("cart:update")); } catch {}
 }
 export function addLine(line: CartLine) {
   const cart = readCart();

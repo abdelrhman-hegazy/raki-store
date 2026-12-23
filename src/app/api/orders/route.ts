@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { getSession } from "@/lib/auth";
 
 const schema = z.object({
   name: z.string().min(2),
@@ -14,10 +15,11 @@ export async function POST(req: Request) {
   const parsed = schema.safeParse(await req.json());
   if (!parsed.success) return NextResponse.json({ error: "invalid_data" }, { status: 400 });
   const { items, ...customer } = parsed.data;
+  const session = await getSession(); // guests can still order; logged-in clients get it in "My orders"
 
   try {
     const order = await db.$transaction(async (tx) => {
-      const variants = await tx.variant.findMany({ where: { id: { in: items.map((i) => i.variantId) } } });
+      const variants = await tx.variant.findMany({ where: { id: { in: items.map((i) => i.variantId) }, product: { active: true } } });
       let total = 0;
       const lines = items.map((i) => {
         const v = variants.find((x) => x.id === i.variantId);
@@ -28,7 +30,7 @@ export async function POST(req: Request) {
       for (const l of lines) {
         await tx.variant.update({ where: { id: l.variantId }, data: { stock: { decrement: l.qty } } });
       }
-      return tx.order.create({ data: { ...customer, total, items: { create: lines } } });
+      return tx.order.create({ data: { ...customer, userId: session?.id, total, items: { create: lines } } });
     });
     return NextResponse.json({ number: order.number });
   } catch (e) {
